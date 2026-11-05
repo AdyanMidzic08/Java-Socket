@@ -29,9 +29,8 @@ public class HttpClient {
 
 
             InputStream is = socket.getInputStream();
-            HttpResponse response = new HttpResponse();
-            response.receive(is);
-            System.out.println(new String(response.getBody(),StandardCharsets.UTF_8));
+            HttpResponse response =  HttpResponse.receiveResponse(is);
+            System.out.println(response.getBody());
         } catch (IOException e) {
             log.severe(e.getMessage());
         }
