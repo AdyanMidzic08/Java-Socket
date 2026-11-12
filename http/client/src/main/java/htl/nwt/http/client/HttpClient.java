@@ -3,10 +3,9 @@ package htl.nwt.http.client;
 import htl.nwt.http.common.HttpRequest;
 import htl.nwt.http.common.HttpResponse;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.*;
 import java.net.Socket;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.logging.Logger;
 
@@ -29,15 +28,29 @@ public class HttpClient {
         log.info("Exiting...");
     }
 
-    private static void downloadResource(String url, String targetPath) {
+    private static void downloadResource(String url, String targetFile) throws IOException {
+
+        File target =  new File(targetFile);
+        OutputStream fileOut = new FileOutputStream(target);
+
+        URI uri = URI.create(url);
+
+        String authority = uri.getAuthority();
+        int port = uri.getPort() != -1 ? uri.getPort() :
+                ("https".equals(uri.getScheme()) ? 443 : 80);
+        String path = uri.getPath();
+
+        //TODO implement HTTPS handling...
+
+
         Socket socket = null;
 
         try {
-            socket = new Socket("orf.at", 80);
+            socket = new Socket(uri.getHost(), port);
             OutputStream os = socket.getOutputStream();
 
-            HttpRequest request = new HttpRequest("GET / HTTP/1.1",
-                    "Host: orf.at",
+            HttpRequest request = new HttpRequest("GET " + path + " HTTP/1.1",
+                    "Host: " + authority,
                     "User-Agent: Java HTTP Client",
                     "Accept: */*");
             request.sent(os);
@@ -46,9 +59,10 @@ public class HttpClient {
             InputStream is = socket.getInputStream();
             HttpResponse response =  HttpResponse.receiveResponse(is);
             System.out.println(new String(response.getBody(), StandardCharsets.UTF_8));
+            fileOut.write(response.getBody());
+
         } catch (IOException e) {
             log.severe(e.getMessage());
         }
     }
 }
-

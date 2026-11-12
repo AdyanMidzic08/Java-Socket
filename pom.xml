@@ -19,5 +19,6 @@
     <modules>
         <module>http/client</module>
         <module>http/common</module>
+        <module>http/server</module>
     </modules>
 </project>

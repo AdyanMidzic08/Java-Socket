@@ -31,8 +31,8 @@ public abstract class HttpMessage {
         return headers;
     }
 
-    public String getBody() {
-        return new String(body,StandardCharsets.UTF_8);
+    public byte[] getBody() {
+        return body == null ? new byte[0] : body;
     }
 
     public void sent(OutputStream os) throws IOException {
