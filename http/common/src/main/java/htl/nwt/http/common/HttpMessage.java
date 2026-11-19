@@ -45,7 +45,7 @@ public abstract class HttpMessage {
         }
 
         if (body != null) {
-            os.write(("Content-Length " + body.length).getBytes(StandardCharsets.UTF_8));
+            os.write(("Content-Length: " + body.length).getBytes(StandardCharsets.UTF_8));
             os.write(DELIMETER);
         }
 
@@ -108,7 +108,7 @@ public abstract class HttpMessage {
             if(b == 0xd) {
                 crFound = true;
             } else if((crFound) && b == 0xa) {
-                return requestLine = new String(buffer.toByteArray(),0, pos -1 , StandardCharsets.UTF_8);
+                return new String(buffer.toByteArray(),0, pos -1 , StandardCharsets.UTF_8);
             }
             buffer.write((byte) b);
 

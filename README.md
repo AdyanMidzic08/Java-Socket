@@ -1,70 +1,113 @@
-# NWT HTTP Client
+# NWT HTTP-Client
 
-A minimal HTTP/1.1 client written in plain Java. It uses raw TCP sockets instead of an HTTP library, so requests and responses are written and parsed by hand. The project was created for the NWT course.
+Projekt im Fach NWT (Netzwerktechnik), 3. Klasse
 
-## Features
+Name: Adyan
+Abgabedatum: 19.11.2026
 
-- Downloads a resource from an `http://` URL and saves it to a file, like a tiny `wget`
-- Builds and sends HTTP requests directly over a `java.net.Socket`
-- Parses the status line, headers and body of a response
-- Reads the response body as raw bytes based on the `Content-Length` header, so binary files such as JPEG images are saved correctly
-- Packages into a single executable JAR
+## Worum geht es?
 
-## Project Structure
+In diesem Projekt habe ich einen einfachen HTTP/1.1-Client in Java geschrieben, der ähnlich wie das Programm `wget` funktioniert: Man gibt eine URL an, und der Client lädt die Datei herunter und speichert sie auf der Festplatte.
+
+Dabei habe ich bewusst keine fertige HTTP-Bibliothek verwendet (zum Beispiel `java.net.http.HttpClient`). Der Client baut selbst eine TCP-Verbindung mit einem `java.net.Socket` auf, schreibt die HTTP-Anfrage Zeile für Zeile und liest die Antwort des Servers Byte für Byte wieder ein. So sieht man genau, wie das HTTP-Protokoll aufgebaut ist.
+
+## Wie funktioniert HTTP?
+
+Eine HTTP-Nachricht besteht aus drei Teilen:
+
+1. **Startzeile**: bei einer Anfrage z. B. `GET /bild.jpg HTTP/1.1`, bei einer Antwort z. B. `HTTP/1.1 200 OK`
+2. **Header**: Zusatzinformationen in der Form `Name: Wert`, z. B. `Host: example.com` oder `Content-Length: 5120`
+3. **Body**: der eigentliche Inhalt, z. B. eine HTML-Seite oder ein Bild
+
+Jede Zeile endet mit `CR LF` (die Bytes `0x0D 0x0A`). Eine leere Zeile trennt die Header vom Body.
+
+Eine Anfrage, wie sie mein Client verschickt, sieht so aus:
+
+```text
+GET / HTTP/1.1
+Host: 45.90.99.63:8080
+User-Agent: Java HTTP Client
+Accept: */*
+
+```
+
+## Ablauf im Programm
+
+1. Die URL wird mit `URI.create()` in Host, Port und Pfad zerlegt. Ohne Port wird Port 80 verwendet.
+2. Mit `new Socket(host, port)` wird eine TCP-Verbindung zum Server geöffnet.
+3. Ein `HttpRequest` mit der `GET`-Zeile und den Headern wird erstellt und über den `OutputStream` des Sockets gesendet.
+4. Die Antwort wird mit `HttpResponse.receiveResponse()` eingelesen:
+   - Startzeile und Header werden Zeile für Zeile gelesen, bis eine leere Zeile kommt.
+   - Aus dem Header `Content-Length` wird die Länge des Bodys gelesen.
+   - Genau so viele Bytes werden danach als Body eingelesen.
+5. Der Body wird als `byte[]` in die Zieldatei geschrieben.
+
+Der Body wird absichtlich als Bytes und nicht als Text gespeichert. Würde man ihn in einen `String` umwandeln, wären Binärdateien wie JPEG-Bilder danach kaputt.
+
+## Projektstruktur
+
+Das Projekt ist ein Maven-Projekt mit drei Modulen:
 
 ```text
 .
-├── pom.xml                 Parent POM
+├── pom.xml                 Haupt-POM
 └── http
-    ├── common              Shared protocol classes (http-common)
+    ├── common              gemeinsame Klassen (http-common)
     │   └── HttpMessage, HttpRequest, HttpResponse
-    ├── client              Command-line application (http-client)
+    ├── client              das Kommandozeilenprogramm (http-client)
     │   └── HttpClient
-    └── server              HTTP server, work in progress (http-server)
+    └── server              Webserver, nur Grundgerüst (http-server)
         └── HttpServer
 ```
 
-| Class | Purpose |
-|-------|---------|
-| `HttpMessage` | Abstract base class: sends and receives the start line, headers and body |
-| `HttpRequest` | HTTP request built on `HttpMessage` |
-| `HttpResponse` | HTTP response built on `HttpMessage` |
-| `HttpClient` | Entry point: sends a `GET` request for the given URL and writes the response body to a file |
-| `HttpServer` | Listens on port 8080 and accepts connections; request handling is not implemented yet |
+| Klasse | Aufgabe |
+|--------|---------|
+| `HttpMessage` | Abstrakte Basisklasse. Sendet und empfängt Startzeile, Header und Body. Hier steckt die eigentliche Protokoll-Logik. |
+| `HttpRequest` | HTTP-Anfrage, erbt von `HttpMessage` |
+| `HttpResponse` | HTTP-Antwort, erbt von `HttpMessage` |
+| `HttpClient` | Hauptprogramm. Schickt eine `GET`-Anfrage an die URL und speichert den Body in einer Datei. |
+| `HttpServer` | Nur Grundgerüst: wartet auf Port 8080 auf Verbindungen, beantwortet aber noch keine Anfragen. |
 
-## Requirements
+`HttpRequest` und `HttpResponse` liegen im Modul `common`, damit sie auch von anderen Projekten wiederverwendet werden können.
 
-- JDK 17 or newer
+## Voraussetzungen
+
+- JDK 17 oder neuer
 - Apache Maven 3
 
-## Build
+## Bauen
 
-Run from the repository root:
+Im Hauptordner des Projekts:
 
 ```bash
 mvn clean package
 ```
 
-This creates the executable JAR at `http/client/target/wget.jar`.
+Danach liegt das ausführbare JAR unter `http/client/target/wget.jar`.
 
-## Usage
+## Benutzung
 
 ```bash
-java -jar http/client/target/wget.jar <url> <target-file>
+java -jar http/client/target/wget.jar <url> <zieldatei>
 ```
 
-Example that downloads a JPEG image:
+Beispiel, das ein JPEG-Bild herunterlädt:
 
 ```bash
 java -jar http/client/target/wget.jar http://45.90.99.63:8080/ download.jpg
 ```
 
-The response body is written to `<target-file>` and also printed to the console.
+Der Body der Antwort wird in `<zieldatei>` gespeichert und zusätzlich in der Konsole ausgegeben.
 
-## Limitations
+## Einschränkungen
 
-- Only plain HTTP is supported, not HTTPS.
-- Redirects are not followed.
-- Responses must include a `Content-Length` header, so chunked transfer encoding is not supported.
-- The URL must contain a path (at least `/`), otherwise the request line is invalid.
-- The server module only accepts connections and does not answer requests yet.
+- Nur HTTP, kein HTTPS (dafür bräuchte man eine TLS-Verschlüsselung).
+- Weiterleitungen (Statuscode 301/302) werden nicht verfolgt.
+- Die Antwort muss einen `Content-Length`-Header haben. `Transfer-Encoding: chunked` wird nicht unterstützt.
+- Die URL braucht einen Pfad, mindestens `/`, sonst ist die Anfragezeile ungültig.
+- Der Server ist noch nicht umgesetzt.
+
+## Mögliche Erweiterungen
+
+- HTTPS mit `SSLSocket` unterstützen
+- Weiterleitungen automatisch verfolgen
