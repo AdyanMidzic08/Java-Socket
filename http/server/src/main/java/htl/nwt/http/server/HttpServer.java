@@ -9,8 +9,11 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class HttpServer {
+    private static final Logger LOGGER = Logger.getLogger(HttpServer.class.getCanonicalName());
     private static final String SERVER_HEADER = "Server: My NWT Server";
 
     private static Path documentRoot;
@@ -18,12 +21,12 @@ public class HttpServer {
     public static void main(String[] args) throws IOException {
         documentRoot = Path.of(args.length > 0 ? args[0] : "http/server/www").toAbsolutePath().normalize();
         if (!Files.isDirectory(documentRoot)) {
-            System.err.println("Verzeichnis nicht gefunden: " + documentRoot);
+            LOGGER.severe("Verzeichnis nicht gefunden: " + documentRoot);
             System.exit(1);
         }
 
         int port = 8080;
-        System.out.println("Server läuft auf http://localhost:" + port + "/ (Verzeichnis: " + documentRoot + ")");
+        LOGGER.info("Server läuft auf http://localhost:" + port + "/ (Verzeichnis: " + documentRoot + ")");
 
         try (ServerSocket serverSocket = new ServerSocket(port)) {
             while (true) {
@@ -37,7 +40,7 @@ public class HttpServer {
     private static void handle(Socket socket) {
         try (socket) {
             HttpRequest request = HttpRequest.receiveRequest(socket.getInputStream());
-            System.out.println(request.getRequestLine());
+            LOGGER.info(request.getRequestLine());
             HttpResponse response;
             try {
                 response = createResponse(request);
@@ -46,7 +49,7 @@ public class HttpServer {
             }
             response.sent(socket.getOutputStream());
         } catch (IOException e) {
-            // Verbindung wurde vom Client geschlossen, nichts zu tun
+            LOGGER.log(Level.FINE, "Verbindung vom Client geschlossen", e);
         }
     }
 

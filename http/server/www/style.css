@@ -28,3 +28,4 @@ section {
 }
 
 footer { color: #6b7280; font-size: 0.9rem; }
+img { max-width: 100%; height: auto; }
