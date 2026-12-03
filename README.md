@@ -58,7 +58,7 @@ Das Projekt ist ein Maven-Projekt mit drei Modulen:
     │   └── HttpClient
     └── server              Webserver (http-server)
         ├── HttpServer
-        └── www                 Webseite, die der Server ausliefert (HTML, CSS, JS)
+        └── www                 statische Webseite, die der Server ausliefert (HTML, CSS)
 ```
 
 | Klasse | Aufgabe |
@@ -106,12 +106,12 @@ Der Body der Antwort wird in `<zieldatei>` gespeichert und zusätzlich in der Ko
 java -jar http/server/target/httpd.jar [verzeichnis]
 ```
 
-Ohne Angabe wird `http/server/www` ausgeliefert (vom Hauptordner aus starten). Danach im Browser `http://localhost:8080/` öffnen. Auf der Startseite gibt es einen Request-Tester, der die folgenden Fälle direkt vorführt.
+Ohne Angabe wird `http/server/www` ausgeliefert (vom Hauptordner aus starten). Danach im Browser `http://localhost:8080/` öffnen.
 
 | Anfrage | Antwort |
 |---------|---------|
 | `GET /style.css` | `200 OK`, Datei mit passendem `Content-Type` |
-| `GET /docs/` (Verzeichnis) | `200 OK`, liefert automatisch `docs/index.html` aus (Directory Index) |
+| `GET /projekte/` (Verzeichnis) | `200 OK`, liefert automatisch `projekte/index.html` aus (Directory Index) |
 | `GET /gibtsnicht.html` | `404 Not Found` |
 | `POST`, `PUT`, `DELETE`, … | `405 Method Not Allowed` mit Header `Allow: GET` |
 | `GET /../README.md` | `403 Forbidden`, Dateien außerhalb des Verzeichnisses sind gesperrt |

@@ -3,47 +3,31 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>NWT HTTP-Server</title>
+    <title>Adyan</title>
     <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header>
-    <h1>NWT HTTP-Server</h1>
-    <p>Ein selbst geschriebener HTTP/1.1-Server in Java, nur mit <code>java.net.Socket</code>.</p>
-    <nav><a href="/">Start</a> <a href="/docs/">Doku</a></nav>
+    <h1>Adyan</h1>
+    <nav><a href="/">Start</a> <a href="/projekte/">Projekte</a></nav>
 </header>
 
 <main>
     <section>
-        <h2>Request-Tester</h2>
-        <p>Schickt eine echte Anfrage an diesen Server und zeigt die Antwort.</p>
-        <form id="tester">
-            <label>Methode
-                <select id="method">
-                    <option>GET</option>
-                    <option>POST</option>
-                    <option>PUT</option>
-                    <option>DELETE</option>
-                </select>
-            </label>
-            <label>Pfad
-                <input id="path" value="/docs/" required>
-            </label>
-            <button type="submit">Senden</button>
-        </form>
+        <h2>Über mich</h2>
+        <p>Ich gehe in die 3. Klasse der HTL und interessiere mich für Programmieren und Netzwerktechnik.</p>
+    </section>
 
-        <div class="presets">
-            <button data-method="GET" data-path="/">GET /</button>
-            <button data-method="GET" data-path="/docs/">GET /docs/ (Directory Index)</button>
-            <button data-method="GET" data-path="/gibtsnicht.html">GET 404</button>
-            <button data-method="POST" data-path="/">POST 405</button>
-        </div>
-
-        <pre id="output" aria-live="polite">Noch keine Anfrage gesendet.</pre>
+    <section>
+        <h2>Was ich mache</h2>
+        <ul>
+            <li>Java</li>
+            <li>HTML und CSS</li>
+            <li>Netzwerke und HTTP</li>
+        </ul>
     </section>
 </main>
 
-<footer>Adyan · NWT 3. Klasse</footer>
-<script src="/app.js"></script>
+<footer>© 2026 Adyan</footer>
 </body>
 </html>
