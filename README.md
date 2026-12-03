@@ -56,17 +56,18 @@ Das Projekt ist ein Maven-Projekt mit drei Modulen:
     │   └── HttpMessage, HttpRequest, HttpResponse
     ├── client              das Kommandozeilenprogramm (http-client)
     │   └── HttpClient
-    └── server              Webserver, nur Grundgerüst (http-server)
-        └── HttpServer
+    └── server              Webserver (http-server)
+        ├── HttpServer
+        └── www                 Webseite, die der Server ausliefert (HTML, CSS, JS)
 ```
 
 | Klasse | Aufgabe |
 |--------|---------|
 | `HttpMessage` | Abstrakte Basisklasse. Sendet und empfängt Startzeile, Header und Body. Hier steckt die eigentliche Protokoll-Logik. |
-| `HttpRequest` | HTTP-Anfrage, erbt von `HttpMessage` |
+| `HttpRequest` | HTTP-Anfrage, erbt von `HttpMessage`. `getMethod()` und `getPath()` lesen Methode und Pfad aus der Request-Line. |
 | `HttpResponse` | HTTP-Antwort, erbt von `HttpMessage` |
 | `HttpClient` | Hauptprogramm. Schickt eine `GET`-Anfrage an die URL und speichert den Body in einer Datei. |
-| `HttpServer` | Nur Grundgerüst: wartet auf Port 8080 auf Verbindungen, beantwortet aber noch keine Anfragen. |
+| `HttpServer` | Webserver auf Port 8080. Liefert Dateien aus `http/server/www` aus. |
 
 `HttpRequest` und `HttpResponse` liegen im Modul `common`, damit sie auch von anderen Projekten wiederverwendet werden können.
 
@@ -99,13 +100,31 @@ java -jar http/client/target/wget.jar http://45.90.99.63:8080/ download.jpg
 
 Der Body der Antwort wird in `<zieldatei>` gespeichert und zusätzlich in der Konsole ausgegeben.
 
+## Server
+
+```bash
+java -jar http/server/target/httpd.jar [verzeichnis]
+```
+
+Ohne Angabe wird `http/server/www` ausgeliefert (vom Hauptordner aus starten). Danach im Browser `http://localhost:8080/` öffnen. Auf der Startseite gibt es einen Request-Tester, der die folgenden Fälle direkt vorführt.
+
+| Anfrage | Antwort |
+|---------|---------|
+| `GET /style.css` | `200 OK`, Datei mit passendem `Content-Type` |
+| `GET /docs/` (Verzeichnis) | `200 OK`, liefert automatisch `docs/index.html` aus (Directory Index) |
+| `GET /gibtsnicht.html` | `404 Not Found` |
+| `POST`, `PUT`, `DELETE`, … | `405 Method Not Allowed` mit Header `Allow: GET` |
+| `GET /../README.md` | `403 Forbidden`, Dateien außerhalb des Verzeichnisses sind gesperrt |
+| ungültige Request-Line | `400 Bad Request` |
+
+Jede Verbindung läuft in einem eigenen Thread, damit eine offene Browser-Verbindung ohne Anfrage den Server nicht blockiert.
+
 ## Einschränkungen
 
 - Nur HTTP, kein HTTPS (dafür bräuchte man eine TLS-Verschlüsselung).
 - Weiterleitungen (Statuscode 301/302) werden nicht verfolgt.
 - Die Antwort muss einen `Content-Length`-Header haben. `Transfer-Encoding: chunked` wird nicht unterstützt.
 - Die URL braucht einen Pfad, mindestens `/`, sonst ist die Anfragezeile ungültig.
-- Der Server ist noch nicht umgesetzt.
 
 ## Mögliche Erweiterungen
 
