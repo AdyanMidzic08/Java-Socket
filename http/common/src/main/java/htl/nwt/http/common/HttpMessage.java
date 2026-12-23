@@ -1,6 +1,5 @@
 package htl.nwt.http.common;
 
-import javax.sound.sampled.Line;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,6 +10,7 @@ import java.util.List;
 
 public abstract class HttpMessage {
     protected static final byte[] DELIMETER = {0x0d, 0x0a};
+    private static final int MAX_LINE_LENGTH = 8192;
 
     protected String requestLine;
     protected String[] headers;
@@ -95,30 +95,22 @@ public abstract class HttpMessage {
     }
 
     private String receiveLine(InputStream is) throws IOException {
-        boolean crFound = false;
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-
-        byte[] buf = new byte[4096];
-        int pos = 0;
+        int previous = -1;
 
         int b = is.read();
         while (b >= 0) {
-            buf[pos] = (byte) b;
-
-            if(b == 0xd) {
-                crFound = true;
-            } else if((crFound) && b == 0xa) {
-                return new String(buffer.toByteArray(),0, pos -1 , StandardCharsets.UTF_8);
+            if (previous == 0x0d && b == 0x0a) {
+                // Das CR steht schon im Puffer und gehört nicht zur Zeile
+                return new String(buffer.toByteArray(), 0, buffer.size() - 1, StandardCharsets.UTF_8);
             }
-            buffer.write((byte) b);
-
-            pos++;
+            if (buffer.size() >= MAX_LINE_LENGTH) {
+                throw new IOException("Zeile ist zu lang");
+            }
+            buffer.write(b);
+            previous = b;
             b = is.read();
         }
-        throw new IOException("Invalid state when reading HTTP response");
-        // is.read() ...
-        // responseLine = ...
-        // headers = ...
-        // body = ...
+        throw new IOException("Verbindung wurde mitten in einer Zeile beendet");
     }
 }

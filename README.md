@@ -1,132 +1,146 @@
-# NWT HTTP-Client
+# NWT HTTP-Server
 
 Projekt im Fach NWT (Netzwerktechnik), 3. Klasse
 
 Name: Adyan
-Abgabedatum: 19.11.2026
+Abgabedatum: 23.12.2026
 
 ## Worum geht es?
 
-In diesem Projekt habe ich einen einfachen HTTP/1.1-Client in Java geschrieben, der ähnlich wie das Programm `wget` funktioniert: Man gibt eine URL an, und der Client lädt die Datei herunter und speichert sie auf der Festplatte.
+Ich habe einen HTTP-Server in Java geschrieben, der ein Verzeichnis als statische Webseite ausliefert. Er kann mehrere Anfragen gleichzeitig bearbeiten und schickt bei Fehlern den passenden Statuscode zurück.
 
-Dabei habe ich bewusst keine fertige HTTP-Bibliothek verwendet (zum Beispiel `java.net.http.HttpClient`). Der Client baut selbst eine TCP-Verbindung mit einem `java.net.Socket` auf, schreibt die HTTP-Anfrage Zeile für Zeile und liest die Antwort des Servers Byte für Byte wieder ein. So sieht man genau, wie das HTTP-Protokoll aufgebaut ist.
+Dafür verwende ich nur die Java-Standardbibliothek. Verbindungen nimmt der Server mit einem `ServerSocket` an, die Anfrage liest er Byte für Byte ein. Die Klassen für Anfrage und Antwort hatte ich schon für meinen HTTP-Client geschrieben und habe sie hier erweitert.
 
-## Wie funktioniert HTTP?
+## Bauen und starten
 
-Eine HTTP-Nachricht besteht aus drei Teilen:
+Man braucht JDK 17 oder neuer und Apache Maven 3. Alle Befehle führt man im Hauptordner des Projekts aus.
 
-1. **Startzeile**: bei einer Anfrage z. B. `GET /bild.jpg HTTP/1.1`, bei einer Antwort z. B. `HTTP/1.1 200 OK`
-2. **Header**: Zusatzinformationen in der Form `Name: Wert`, z. B. `Host: example.com` oder `Content-Length: 5120`
-3. **Body**: der eigentliche Inhalt, z. B. eine HTML-Seite oder ein Bild
-
-Jede Zeile endet mit `CR LF` (die Bytes `0x0D 0x0A`). Eine leere Zeile trennt die Header vom Body.
-
-Eine Anfrage, wie sie mein Client verschickt, sieht so aus:
-
-```text
-GET / HTTP/1.1
-Host: 45.90.99.63:8080
-User-Agent: Java HTTP Client
-Accept: */*
-
+```bash
+mvn clean package
+java -jar http/server/target/httpd.jar [port] [verzeichnis]
 ```
 
-## Ablauf im Programm
+| Parameter | Bedeutung | Standardwert |
+|-----------|-----------|--------------|
+| `port` | Port, auf dem der Server wartet (1 bis 65535) | `8080` |
+| `verzeichnis` | Wurzelverzeichnis der Webseite | `http/server/www` |
 
-1. Die URL wird mit `URI.create()` in Host, Port und Pfad zerlegt. Ohne Port wird Port 80 verwendet.
-2. Mit `new Socket(host, port)` wird eine TCP-Verbindung zum Server geöffnet.
-3. Ein `HttpRequest` mit der `GET`-Zeile und den Headern wird erstellt und über den `OutputStream` des Sockets gesendet.
-4. Die Antwort wird mit `HttpResponse.receiveResponse()` eingelesen:
-   - Startzeile und Header werden Zeile für Zeile gelesen, bis eine leere Zeile kommt.
-   - Aus dem Header `Content-Length` wird die Länge des Bodys gelesen.
-   - Genau so viele Bytes werden danach als Body eingelesen.
-5. Der Body wird als `byte[]` in die Zieldatei geschrieben.
+Beispiel mit eigenen Werten:
 
-Der Body wird absichtlich als Bytes und nicht als Text gespeichert. Würde man ihn in einen `String` umwandeln, wären Binärdateien wie JPEG-Bilder danach kaputt.
+```bash
+java -jar http/server/target/httpd.jar 9000 ./meine-seite
+```
+
+Ohne Parameter ist die Webseite danach unter `http://localhost:8080/` erreichbar. Bei einem ungültigen Port gibt der Server eine Fehlermeldung aus und beendet sich. Dasselbe passiert, wenn das Verzeichnis nicht existiert oder nicht lesbar ist.
 
 ## Projektstruktur
 
-Das Projekt ist ein Maven-Projekt mit drei Modulen:
-
 ```text
 .
-├── pom.xml                 Haupt-POM
-└── http
-    ├── common              gemeinsame Klassen (http-common)
-    │   └── HttpMessage, HttpRequest, HttpResponse
-    ├── client              das Kommandozeilenprogramm (http-client)
-    │   └── HttpClient
-    └── server              Webserver (http-server)
-        ├── HttpServer
-        └── www                 statische Webseite, die der Server ausliefert (HTML, CSS)
+├── pom.xml              Haupt-POM
+├── http
+│   ├── common           HttpMessage, HttpRequest, HttpResponse
+│   ├── client           HttpClient (Download-Programm)
+│   └── server           HttpServer
+│       └── www          Test-Webseite (HTML, CSS, Bilder)
+└── multicast
+    └── client           ChatClient (andere Übung, noch in Arbeit)
 ```
 
 | Klasse | Aufgabe |
 |--------|---------|
-| `HttpMessage` | Abstrakte Basisklasse. Sendet und empfängt Startzeile, Header und Body. Hier steckt die eigentliche Protokoll-Logik. |
-| `HttpRequest` | HTTP-Anfrage, erbt von `HttpMessage`. `getMethod()` und `getPath()` lesen Methode und Pfad aus der Request-Line. |
-| `HttpResponse` | HTTP-Antwort, erbt von `HttpMessage` |
-| `HttpClient` | Hauptprogramm. Schickt eine `GET`-Anfrage an die URL und speichert den Body in einer Datei. |
-| `HttpServer` | Webserver auf Port 8080. Liefert Dateien aus `http/server/www` aus. |
+| `HttpMessage` | Basisklasse. Sendet und empfängt Startzeile, Header und Body. |
+| `HttpRequest` | Anfrage. `getMethod()` und `getPath()` lesen Methode und Pfad aus der Request-Line. |
+| `HttpResponse` | Antwort mit Statuszeile, Headern und Body. |
+| `HttpServer` | Nimmt Verbindungen an, sucht die Datei und erstellt die Antwort. |
+| `HttpClient` | Lädt eine Datei über HTTP herunter. |
 
-`HttpRequest` und `HttpResponse` liegen im Modul `common`, damit sie auch von anderen Projekten wiederverwendet werden können.
+## Ablauf einer Anfrage
 
-## Voraussetzungen
+1. `ServerSocket.accept()` nimmt die Verbindung an und übergibt sie an den Thread-Pool.
+2. Ein Thread liest Request-Line, Header und einen eventuellen Body ein. Ist die Anfrage ungültig, kommt `400`.
+3. Ist die Methode nicht `GET`, kommt `405`.
+4. Der Pfad wird an das Wurzelverzeichnis angehängt und normalisiert. Liegt das Ergebnis außerhalb, kommt `403`.
+5. Zeigt der Pfad auf ein Verzeichnis, wird darin nach `index.html` gesucht.
+6. Existiert die Datei nicht, kommt `404`. Sonst wird sie als `byte[]` gelesen und mit `200` gesendet.
+7. Der Server schreibt Request-Line und Statuscode ins Log und schließt die Verbindung.
 
-- JDK 17 oder neuer
-- Apache Maven 3
+## Statuscodes
 
-## Bauen
+Bei einem Fehler schickt der Server eine kleine HTML-Seite mit dem Statuscode.
 
-Im Hauptordner des Projekts:
+| Statuscode | Wann? |
+|------------|-------|
+| `200 OK` | Die Datei wurde gefunden und ausgeliefert. |
+| `400 Bad Request` | Die Anfrage ist ungültig oder unvollständig, oder eine Zeile ist länger als 8192 Bytes. |
+| `403 Forbidden` | Der Pfad führt aus dem Wurzelverzeichnis hinaus. |
+| `404 Not Found` | Die Datei existiert nicht. |
+| `405 Method Not Allowed` | Die Methode ist nicht `GET`. Die Antwort enthält den Header `Allow: GET`. |
+| `500 Internal Server Error` | Beim Bearbeiten ist ein unerwarteter Fehler aufgetreten, z. B. weil die Datei nicht gelesen werden kann. |
 
-```bash
-mvn clean package
+## Content-Types
+
+Der `Content-Type` richtet sich nach der Dateiendung. `Content-Length` ist immer die Länge des Bodys in Bytes.
+
+| Endung | Content-Type |
+|--------|--------------|
+| `.html`, `.htm` | `text/html; charset=utf-8` |
+| `.css` | `text/css; charset=utf-8` |
+| `.js` | `application/javascript; charset=utf-8` |
+| `.png` | `image/png` |
+| `.jpg`, `.jpeg` | `image/jpeg` |
+| alle anderen | `application/octet-stream` |
+
+Zusätzlich kennt der Server `.json`, `.gif`, `.svg`, `.ico` und `.txt`.
+
+## Schutz vor Path Traversal
+
+Mit einem Pfad wie `/../../etc/passwd` könnte ein Client sonst Dateien lesen, die nicht zur Webseite gehören. Der Server löst deshalb mit `Path.normalize()` alle `..` auf und prüft, ob der Pfad noch mit dem Wurzelverzeichnis beginnt:
+
+```java
+Path file = documentRoot.resolve(request.getPath().substring(1)).normalize();
+if (!file.startsWith(documentRoot)) {
+    return error("403 Forbidden");
+}
 ```
 
-Danach liegt das ausführbare JAR unter `http/client/target/wget.jar`.
+## Mehrere Anfragen gleichzeitig
 
-## Benutzung
+Ein `ExecutorService` mit 50 Threads bearbeitet die Verbindungen. Sind alle Threads belegt, müssen weitere Verbindungen warten.
+
+Browser öffnen manchmal Verbindungen auf Vorrat und senden dann nichts. So eine Verbindung würde einen Thread dauerhaft belegen, deshalb wartet der Server höchstens 10 Sekunden auf Daten. Sockets und Streams schließt er mit `try-with-resources`, auch bei einem Fehler.
+
+## Tests
+
+Die Test-Webseite in `http/server/www` besteht aus `index.html`, `style.css`, `logo.png`, `bild.jpg` und der Unterseite `projekte/index.html`. Geprüfte Fälle:
+
+| Anfrage | Ergebnis |
+|---------|----------|
+| `GET /` | `200`, Seite mit Styling und Bildern |
+| `GET /projekte/` | `200`, liefert `projekte/index.html` |
+| `GET /gibtsnicht.html` | `404` |
+| `GET /../pom.xml` | `403` |
+| `POST /`, `PUT /`, `DELETE /` | `405` |
+| ungültige Request-Line | `400` |
+| Datei ohne Leserechte | `500` |
+| 300 Anfragen, bis zu 100 gleichzeitig | alle vollständig beantwortet |
+
+Den 403-Fall kann man nicht direkt im Browser testen: Browser kürzen `/../pom.xml` schon vor dem Senden zu `/pom.xml`, und dafür kommt `404`. Mit `curl` und der Option `--path-as-is` bleibt der Pfad unverändert:
 
 ```bash
-java -jar http/client/target/wget.jar <url> <zieldatei>
+curl -i --path-as-is http://localhost:8080/../pom.xml
 ```
 
-Beispiel, das ein JPEG-Bild herunterlädt:
+## HTTP-Client
+
+Mein HTTP-Client aus der vorigen Übung ist auch im Projekt. Er lädt eine Datei herunter und speichert sie:
 
 ```bash
-java -jar http/client/target/wget.jar http://45.90.99.63:8080/ download.jpg
+java -jar http/client/target/wget.jar http://localhost:8080/bild.jpg download.jpg
 ```
-
-Der Body der Antwort wird in `<zieldatei>` gespeichert und zusätzlich in der Konsole ausgegeben.
-
-## Server
-
-```bash
-java -jar http/server/target/httpd.jar [verzeichnis]
-```
-
-Ohne Angabe wird `http/server/www` ausgeliefert (vom Hauptordner aus starten). Danach im Browser `http://localhost:8080/` öffnen.
-
-| Anfrage | Antwort |
-|---------|---------|
-| `GET /style.css` | `200 OK`, Datei mit passendem `Content-Type` |
-| `GET /projekte/` (Verzeichnis) | `200 OK`, liefert automatisch `projekte/index.html` aus (Directory Index) |
-| `GET /gibtsnicht.html` | `404 Not Found` |
-| `POST`, `PUT`, `DELETE`, … | `405 Method Not Allowed` mit Header `Allow: GET` |
-| `GET /../README.md` | `403 Forbidden`, Dateien außerhalb des Verzeichnisses sind gesperrt |
-| ungültige Request-Line | `400 Bad Request` |
-
-Jede Verbindung läuft in einem eigenen Thread, damit eine offene Browser-Verbindung ohne Anfrage den Server nicht blockiert.
 
 ## Einschränkungen
 
-- Nur HTTP, kein HTTPS (dafür bräuchte man eine TLS-Verschlüsselung).
-- Weiterleitungen (Statuscode 301/302) werden nicht verfolgt.
-- Die Antwort muss einen `Content-Length`-Header haben. `Transfer-Encoding: chunked` wird nicht unterstützt.
-- Die URL braucht einen Pfad, mindestens `/`, sonst ist die Anfragezeile ungültig.
-
-## Mögliche Erweiterungen
-
-- HTTPS mit `SSLSocket` unterstützen
-- Weiterleitungen automatisch verfolgen
+- Die Bonusaufgaben (HEAD, Directory Listing, Keep-Alive) habe ich nicht umgesetzt. Der Server schließt die Verbindung nach jeder Antwort.
+- Kodierte Zeichen in der URL wie `%20` wandelt der Server nicht um. Dateinamen sollten daher keine Leerzeichen oder Umlaute enthalten.
+- Der Server kann nur HTTP, kein HTTPS.
